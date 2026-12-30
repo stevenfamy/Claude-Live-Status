@@ -15,8 +15,8 @@ import { chooseLanguage, loadLanguage, percentText, tr } from './lang'
 import { apart } from './parts'
 import { BELL_W, QUICK, bellSvg, chime, chimesOn, loadChimes, toggleChimes } from './chime'
 import { GAP, roomOf, shareOut } from './layout'
-import { ARROW_W, EMPTY_H, arrowSvg, emptySvg, heightOf, leaf, openPhoto, photoNow, photoSvg, watchPhotos } from './photo'
-import { SHIFT_W, arranged, loadOrder, resetOrder, shift, shiftArrows } from './order'
+import { ARROW_W, EMPTY_H, arrowSvg, emptySvg, heightOf, leaf, loadPhotoWanted, openPhoto, photoNow, photoSvg, photoWanted, togglePhoto, watchPhotos } from './photo'
+import { HIDE_H, SHIFT_W, arranged, hideSvg, loadOrder, resetOrder, shift, shiftArrows } from './order'
 import type { Telling } from './roadmap'
 import { ASK_H, acceptText, askSvg, isWayWide, readRoadmap, roadmapNow, roadmapView, waitingIn, wayAlt, wayCard, widenWay } from './roadmap'
 
@@ -279,10 +279,11 @@ export const register: Register = (on, options) => {
     await loadLanguage($)
     await $.command.register({
       name: 'live-status',
-      description: tr('Show or hide the live status panel; en, de or auto sets its language, reset puts the cards back in order', 'Live-Status-Panel ein- oder ausblenden; en, de oder auto stellt die Sprache ein, reset die Reihenfolge der Karten zurück'),
-      argumentHint: '[en|de|auto|reset]',
+      description: tr('Show or hide the live status panel; en, de or auto sets its language, reset puts the cards back in order, picture removes the picture card or brings it back', 'Live-Status-Panel ein- oder ausblenden; en, de oder auto stellt die Sprache ein, reset die Reihenfolge der Karten zurück, bild entfernt die Bildkarte oder holt sie wieder'),
+      argumentHint: '[en|de|auto|reset|picture]',
     })
     await measure($)
+    await loadPhotoWanted($)
     const learned = durationsIn(await $.store.get(DURATIONS))
     await update($, typical, () => learned)
     // Version 0.4 kept what each session did under these keys.
@@ -335,11 +336,13 @@ export const register: Register = (on, options) => {
       await resetOrder($)
       return { text: tr('The cards are back in their first order.', 'Die Karten stehen wieder in der ursprünglichen Reihenfolge.') }
     }
+    if (/^(picture|bild)$/i.test(e.args.trim()))
+      return { text: (await togglePhoto($)) ? tr('The picture card is back.', 'Die Bildkarte ist wieder da.') : tr('The picture card is removed.', 'Die Bildkarte ist entfernt.') }
     if (e.args.trim())
       return {
         text: (await chooseLanguage($, e.args))
           ? tr('The live status panel speaks English.', 'Das Live-Status-Panel spricht Deutsch.')
-          : tr('Unknown language. Try: /live-status en, /live-status de, /live-status auto or /live-status reset', 'Unbekannte Sprache. Möglich sind: /live-status en, /live-status de, /live-status auto oder /live-status reset'),
+          : tr('Unknown language. Try: /live-status en, /live-status de, /live-status auto, /live-status reset or /live-status picture', 'Unbekannte Sprache. Möglich sind: /live-status en, /live-status de, /live-status auto, /live-status reset oder /live-status bild'),
       }
     const isOpen = (await $.ui.panes()).some(p => p.id === PANE)
     if (isOpen) await $.ui.close({ id: PANE })
@@ -670,7 +673,8 @@ export const register: Register = (on, options) => {
       const columns = e.props.bodyColumns || 40
       const W = Math.max(240, platform === 'macos' ? Math.min(1600, Math.floor(columns * 8.4)) : isWindows ? Math.min(1600, Math.floor(columns * COLUMN) + INTO_LEFT + INTO_RIGHT) : Math.min(720, columns * 8 - 8))
       const words = W - FIGURE_W
-      const picture = await photoNow($)
+      const isPhotoWanted = await photoWanted($)
+      const picture = isPhotoWanted ? await photoNow($) : null
       const isLoud = await chimesOn($)
 
       // The line through the task: what is behind, who is at work, what is to come.
@@ -722,7 +726,7 @@ export const register: Register = (on, options) => {
       const ways = way ? tellings.map(telling => wayCard(W, way, telling)) : []
       const full = picture ? heightOf(picture, W) : 0
       // On a Mac and on Windows the picture's card always stands, with a word where there is none.
-      const isEmpty = !picture && (platform === 'macos' || isWindows)
+      const isEmpty = isPhotoWanted && !picture && (platform === 'macos' || isWindows)
       const rows = (isFolded ? 1 : 0) + behind.length
       const isNoted = crew.some(d => d.id === chosen) || behind.some(x => x.agentId !== undefined && x.agentId === chosen)
       const noted = isNoted ? noteOf(chosen, { up: true, down: true }) : null
@@ -903,6 +907,7 @@ export const register: Register = (on, options) => {
         photo: tr('Project picture', 'Projektbild'),
         way: tr('Roadmap', 'Fahrplan'),
       }
+      const hidePhoto = tr('Remove the picture card', 'Bildkarte entfernen')
       const labelOf = (id: CardId, by: 1 | -1): string => `${names[id]}: ${by < 0 ? tr('move up', 'nach oben') : tr('move down', 'nach unten')}`
 
       return (
@@ -910,12 +915,24 @@ export const register: Register = (on, options) => {
           {ids.map((id, i) => (
             <Box key={`card-${id}`} flexDirection="column">
               {cards[id]?.draw()}
-              <Box position="absolute" right={0} top={0} flexDirection="column">
+              <Box position="absolute" right={0} top={0} flexDirection="row">
+                {id === 'photo' && (
+                  <Box>
+                    <Button key="photo-hide" label={hidePhoto} plain onPress={async () => {
+                      await togglePhoto($)
+                      $.ui.toast(tr('Picture card removed. /live-status picture brings it back.', 'Bildkarte entfernt. /live-status bild holt sie wieder.'))
+                    }}>
+                      <Svg source={hideSvg(!isEmpty)} alt={hidePhoto} width={SHIFT_W} height={HIDE_H} />
+                    </Button>
+                  </Box>
+                )}
+                <Box flexDirection="column">
                 {shiftArrows(id, cards[id]?.height ?? 0, i, ids.length, id === 'photo' && !isEmpty).map(({ by, height, source }) => (
                   <Button key={`${by < 0 ? 'up' : 'down'}-${id}`} label={labelOf(id, by)} plain onPress={() => shift($, shown, id, by)}>
                     <Svg source={source} alt={labelOf(id, by)} width={SHIFT_W} height={height} />
                   </Button>
                 ))}
+                </Box>
               </Box>
             </Box>
           ))}

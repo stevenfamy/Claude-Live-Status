@@ -172,6 +172,8 @@ declare module 'claude-code' {
       // The newest first; `leafed` names the one shown, and is empty for the newest.
       photos: Photo[]
       leafed: string
+      // Whether the person wants the picture card at all.
+      isPhotoWanted: boolean
       roadmap: Roadmap | null
       isWayWide: boolean
       chimes: boolean

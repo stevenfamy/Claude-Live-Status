@@ -1,6 +1,6 @@
 {
   "name": "live-status",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "description": "A live side panel for Claude Code: usage limits, agents at work, steps, project pictures and a road map, in English and German. With Clawd above the prompt. For Windows and Mac.",
   "author": { "name": "Cyberbot" },
   "license": "MIT",

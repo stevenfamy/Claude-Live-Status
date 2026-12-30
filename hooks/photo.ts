@@ -12,6 +12,28 @@ const photos = atom({ plugin: 'live-status', key: 'photos' } as const, [] as Pho
 // The one leafed to; empty while the newest shows.
 const leafed = atom({ plugin: 'live-status', key: 'leafed' } as const, '')
 
+// Whether the card is wanted at all: removed, it stays away in every session, and nothing is searched for.
+const isWanted = atom({ plugin: 'live-status', key: 'isPhotoWanted' } as const, true)
+const KEY = 'photo'
+
+export async function loadPhotoWanted($: EngineInterface): Promise<void> {
+  const wanted = (await $.store.get(KEY)) !== false
+  await update($, isWanted, () => wanted)
+}
+
+export async function photoWanted($: EngineInterface): Promise<boolean> {
+  return await read($, isWanted)
+}
+
+/** Removes the card, or brings it back; says whether it is there now. */
+export async function togglePhoto($: EngineInterface): Promise<boolean> {
+  const wanted = !(await read($, isWanted))
+  await update($, isWanted, () => wanted)
+  await $.store.set(KEY, wanted)
+  void watchPhotos($)
+  return wanted
+}
+
 // A drawing holds at most 131072 characters, the picture and what is drawn around it together.
 const MOST = 128_000
 
@@ -108,6 +130,11 @@ export const emptySvg = (W: number): string =>
 /** Starts looking in the session's folder; called again, it only acts where the folder changed or the child is gone. */
 export async function watchPhotos($: EngineInterface): Promise<void> {
   try {
+    if (!(await read($, isWanted))) {
+      watcher?.stop()
+      watcher = null
+      return
+    }
     const root = await $.session.cwd()
     if (watcher?.root === root) return
     if (watcher) {

@@ -52,13 +52,14 @@ A short tone sounds when Claude is done or needs you. The bell beside "Agents" t
 
 ## Arrange it your way
 
-The two small arrows at the top right of each card move it up or down. The order is kept for all sessions.
+The two small arrows at the top right of each card move it up or down. The order is kept for all sessions. The cross on the picture card removes it.
 
 | Command | What it does |
 |---|---|
 | `/live-status` | shows or hides the panel; `/reload-plugins` brings it back too |
 | `/live-status en`, `de`, `auto` | sets the language |
 | `/live-status reset` | puts the cards back in their first order |
+| `/live-status picture` | removes the picture card, or brings it back |
 
 ## Your road map
 

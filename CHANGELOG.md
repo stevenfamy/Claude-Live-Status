@@ -2,6 +2,11 @@
 
 [Deutsch](#deutsch)
 
+## 1.13.0 (2026-12-30, fork by stevenfamy)
+
+- **New:** the cross on the picture card removes it for all sessions; `/live-status picture` brings it back.
+- **Fixed:** the context counts against the 400k tokens at which Claude Code compacts, not the 1M the model holds.
+
 ## 1.12.0 (2026-12-30, fork by stevenfamy)
 
 - **New:** a card beneath the usage limits shows how full the context window is.

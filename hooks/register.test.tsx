@@ -182,8 +182,9 @@ test('the context window shows how full it is beneath the limits, and is empty a
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile']) {
     const tree = await shown($, surface)
-    expect(tree).toContain('120k von 1M Tokens')
-    expect(tree).toContain('12 %')
+    // The model holds 1M, but the conversation is compacted at 400k.
+    expect(tree).toContain('120k von 400k Tokens')
+    expect(tree).toContain('30 %')
     expect(tree.indexOf('Kontext')).toBeGreaterThan(tree.indexOf('Nutzungslimit'))
     expect(tree.indexOf('Kontext')).toBeLessThan(tree.indexOf('Agenten'))
   }
@@ -197,6 +198,40 @@ test('the context window shows how full it is beneath the limits, and is empty a
   const tree = await shown($, 'desktop')
   expect(tree).not.toContain('91 %')
   expect(tree).toContain('Kontext: Kommt mit der nächsten Antwort.')
+})
+
+test('the picture card can be removed for good, is no longer searched for, and comes back by command', async ($, on) => {
+  const store: Record<string, unknown> = {}
+  engine(on, undefined, undefined, undefined, store)
+  on('session.cwd', () => ({ value: '/game' }))
+  on('session.info', () => ({ value: { platform: 'macos' } }) as any)
+  on('env.get', () => ({ value: '/Users/me' }))
+  on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/mod' } }))
+  on('ui.toast', () => ({ value: undefined }))
+  let searches = 0
+  on('process.spawn', async function* () {
+    searches++
+    return { value: { code: 0, signal: null } }
+  } as any)
+  const start = { cwd: '/game', surface: 'desktop', isInteractive: true } as const
+  await $.session.start(start)
+  expect(await shown($, 'desktop')).toContain('card-photo')
+  const before = searches
+  expect(before).toBeGreaterThan(0)
+
+  const ui = await ($ as any).ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'photo-hide' })
+  await ui.unmount()
+  expect(await shown($, 'desktop')).not.toContain('card-photo')
+  expect(store.photo).toBe(false)
+  await $.session.start(start)
+  expect(await shown($, 'desktop')).not.toContain('card-photo')
+  expect(searches).toBe(before)
+
+  await ($ as any).command.run({ command: 'live-status', args: 'picture' })
+  expect(await shown($, 'desktop')).toContain('card-photo')
+  expect(store.photo).toBe(true)
+  expect(searches).toBeGreaterThan(before)
 })
 
 test('a limit whose reset has passed is empty again, and a moved one is taken over', async ($, on) => {

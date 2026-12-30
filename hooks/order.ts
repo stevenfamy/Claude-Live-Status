@@ -77,6 +77,14 @@ const arrowSvg = (by: 1 | -1, above: number, isOnPicture: boolean, isAlone: bool
   return svg(SHIFT_W, above + SHIFT_H, { m: ['#8b8983', '#8a8882'], w: ['#fff', '#fff'] }, ground + line)
 }
 
+/** A small cross left of a card's arrows, level with them. */
+export const hideSvg = (isOnPicture: boolean): string => {
+  const cy = isOnPicture ? 23 : 18
+  const ground = isOnPicture ? `<rect x="2" y="${cy - 8}" width="16" height="16" rx="5" fill="#141312" fill-opacity=".62"/>` : ''
+  return svg(SHIFT_W, HIDE_H, { m: ['#8b8983', '#8a8882'], w: ['#fff', '#fff'] }, `${ground}<path class="${isOnPicture ? 'w' : 'm'}-l" d="M6.500 ${cy - 3.5}l7 7M13.500 ${cy - 3.5}l-7 7" stroke-width="1.700" stroke-linecap="round"/>`)
+}
+export const HIDE_H = 34
+
 /** The arrows of a card at place `i` of `count`: the first cannot go up, the last cannot go down. They stand level with its title. */
 export const shiftArrows = (id: CardId, height: number, i: number, count: number, isOnPicture: boolean): Arrow[] => {
   const top = id === 'ask' ? height / 2 - SHIFT_H : isOnPicture ? 5 : 0

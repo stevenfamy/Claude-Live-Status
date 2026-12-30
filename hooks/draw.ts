@@ -350,15 +350,20 @@ const tokens = (n: number): string => (n < 1000 ? `${n}` : n < 999_500 ? `${Math
 
 export type ContextRow = { name: string; percent: number; value: string; level: LimitRow['level']; note: string }
 /** How full the conversation's context window is; not known until the first answer, nor right after it was compacted. */
+// Claude Code compacts a conversation as if the window ended here, even where the model's is larger, and /context counts
+// so too. ponytail: a fixed number, since the engine names a plugin the model's window alone; read it once it does not.
+const COMPACT_WINDOW = 400_000
+
 export const contextRow = (c: Context | undefined): ContextRow => {
-  const isKnown = c?.percent !== undefined && c.tokens !== undefined
-  const percent = c?.percent ?? 0
+  const isKnown = c?.tokens !== undefined
+  const window = Math.min(c?.window ?? COMPACT_WINDOW, COMPACT_WINDOW)
+  const percent = isKnown ? Math.round((c.tokens! / window) * 100) : 0
   return {
     name: tr('Context', 'Kontext'),
     percent,
     value: isKnown ? percentText(percent) : '',
     level: levelOf(percent),
-    note: isKnown ? tr(`${tokens(c.tokens!)} of ${tokens(c.window)} tokens`, `${tokens(c.tokens!)} von ${tokens(c.window)} Tokens`) : tr('Comes with the next answer.', 'Kommt mit der nächsten Antwort.'),
+    note: isKnown ? tr(`${tokens(c.tokens!)} of ${tokens(window)} tokens`, `${tokens(c.tokens!)} von ${tokens(window)} Tokens`) : tr('Comes with the next answer.', 'Kommt mit der nächsten Antwort.'),
   }
 }
 
