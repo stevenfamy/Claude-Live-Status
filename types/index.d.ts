@@ -11,7 +11,7 @@ export type Stretch = {
 export type Roadmap = { goal: string; stretches: Stretch[] }
 
 /** The cards of the panel, by what they show. */
-export type CardId = 'limits' | 'ask' | 'agents' | 'ideas' | 'photo' | 'way'
+export type CardId = 'limits' | 'context' | 'ask' | 'agents' | 'ideas' | 'photo' | 'way'
 
 export type Phase = 'bereit' | 'wartet' | 'denkt' | 'schreibt' | 'tool' | 'freigabe'
 
@@ -112,7 +112,11 @@ export type Usage = {
   model: string
   // Absent in what an earlier version stored.
   limits?: Limit[]
+  context?: Context
 }
+
+/** The conversation's context window, in tokens; how full it is comes with the first answer, and anew after compacting. */
+export type Context = { window: number; tokens?: number; percent?: number }
 
 // --- Clawd on the message box (hooks/clawd) ----------------------------------
 

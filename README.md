@@ -6,21 +6,23 @@ A side panel for Claude Code that shows who is working, on what, and how long it
 
 *Example data. A community plugin, not made by Anthropic.*
 
+> A fork of [kromminga15-prog/Claude-Live-Status](https://github.com/kromminga15-prog/Claude-Live-Status) with a context card and a few fixes, see the [CHANGELOG](CHANGELOG.md).
+
 ## Install
 
 In Claude Code:
 
 ```
-/plugin install live-status --marketplace kromminga15-prog/Claude-Live-Status
+/plugin install live-status --marketplace stevenfamy/Claude-Live-Status
 ```
 
 In a terminal:
 
 ```
-claude plugin install live-status --marketplace kromminga15-prog/Claude-Live-Status
+claude plugin install live-status --marketplace stevenfamy/Claude-Live-Status
 ```
 
-In the desktop app: **+** next to the prompt box → **Plugins** → **Add marketplace** → `kromminga15-prog/Claude-Live-Status` → **Add plugin**.
+In the desktop app: **+** next to the prompt box → **Plugins** → **Add marketplace** → `stevenfamy/Claude-Live-Status` → **Add plugin**.
 
 ## What's new in 1.11.1
 
@@ -39,6 +41,7 @@ claude plugin update live-status@claude-live-status
 ## What the panel shows
 
 - **Usage limits:** 5 hours and week, when they reset, and whether they last at your pace.
+- **Context:** how full the context window is, in tokens and percent.
 - **Agents:** an animated figure for each trade, what it is doing, for how long, and an estimate of the time left.
 - **Steps** of the current task: done, running and still to come.
 - **Suggestions** the agents had along the way. Pick some and they go into your prompt box; you send them yourself.

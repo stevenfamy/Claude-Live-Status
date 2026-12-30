@@ -1,7 +1,7 @@
 // The desktop drawings: pure functions from values to SVG markup, one per section.
 // A running clock goes on by itself (`ticking`), so nothing is redrawn for it. Every other animation lasts
 // one second (or divides it), so that a redraw restarts it nearly in phase.
-import type { Agent, Call, Limit, Phase, Status, Step } from '../types'
+import type { Agent, Call, Context, Limit, Phase, Status, Step } from '../types'
 import { percentText, tr } from './lang'
 import type { Both } from './lang'
 
@@ -248,6 +248,8 @@ const until = (ms: number): string => {
   return tr(`${Math.floor(h / 24)} d ${h % 24} h`, `${Math.floor(h / 24)} T. ${h % 24} Std.`)
 }
 
+const levelOf = (percent: number): LimitRow['level'] => (percent >= 85 ? 'high' : percent >= 65 ? 'mid' : 'low')
+
 export type LimitRow = { name: string; percent: number; level: 'low' | 'mid' | 'high'; note: string }
 
 /** The limits as a person reads them; a window whose reset has passed is empty again. */
@@ -261,7 +263,7 @@ export const limitRows = (limits: Limit[], at: number): LimitRow[] =>
     return {
       name: limitName(l.kind),
       percent,
-      level: percent >= 85 ? 'high' : percent >= 65 ? 'mid' : 'low',
+      level: levelOf(percent),
       note: isOver ? tr('reset', 'zurückgesetzt') : Number.isFinite(left) ? tr(`resets in ${until(left)}`, `neu in ${until(left)}`) : '',
     }
   })
@@ -339,6 +341,39 @@ ${using && w ? `<circle class="use pulse" cx="${(PAD + w - 3.5).toFixed(1)}" cy=
 ${using ? chip(W - PAD, 10, tr('in use', 'wird verbraucht'), 'use', true) : text(W - PAD, 24, tr('not in use', 'kein Verbrauch'), { size: 12, cls: 'm', end: true })}
 ${body || text(PAD, 50, fit(tr('Comes with the next answer.', 'Kommt mit der nächsten Antwort.'), 12, bar), { size: 12, cls: 'm' })}
 ${forecast ? text(PAD, H - 12, fit(widthOf(forecast.text, 12) > bar * 0.95 ? forecast.short : forecast.text, 12, bar * 0.95), { size: 12, weight: 600, cls: forecast.level }) : ''}`,
+  )
+}
+
+// --- the context window ------------------------------------------------------
+
+const tokens = (n: number): string => (n < 1000 ? `${n}` : n < 999_500 ? `${Math.round(n / 1000)}k` : `${Number((n / 1e6).toFixed(1))}M`)
+
+export type ContextRow = { name: string; percent: number; value: string; level: LimitRow['level']; note: string }
+/** How full the conversation's context window is; not known until the first answer, nor right after it was compacted. */
+export const contextRow = (c: Context | undefined): ContextRow => {
+  const isKnown = c?.percent !== undefined && c.tokens !== undefined
+  const percent = c?.percent ?? 0
+  return {
+    name: tr('Context', 'Kontext'),
+    percent,
+    value: isKnown ? percentText(percent) : '',
+    level: levelOf(percent),
+    note: isKnown ? tr(`${tokens(c.tokens!)} of ${tokens(c.window)} tokens`, `${tokens(c.tokens!)} von ${tokens(c.window)} Tokens`) : tr('Comes with the next answer.', 'Kommt mit der nächsten Antwort.'),
+  }
+}
+
+export const CONTEXT_H = HEAD_H + BAR + PAD
+export const contextAlt = (r: ContextRow): string => `${r.name}: ${[r.value, r.note].filter(Boolean).join(', ')}`
+
+export const contextSvg = (W: number, r: ContextRow): string => {
+  const bar = W - 2 * PAD
+  const w = r.percent ? Math.max(7, (bar * Math.min(100, r.percent)) / 100) : 0
+  return svg(
+    W,
+    CONTEXT_H,
+    LIMIT_COLOR,
+    `${slab(W, CONTEXT_H, { top: true, bottom: true })}${cardHead(W - PAD, r.name, hasRoom(W, r.name, r.note, r.value) ? r.note : '', r.value, r.level)}
+<rect class="tr" x="${PAD}" y="${HEAD_H}" width="${bar}" height="${BAR}" rx="3.500"/><rect class="${r.level}" x="${PAD}" y="${HEAD_H}" width="${w.toFixed(1)}" height="${BAR}" rx="3.500"/>`,
   )
 }
 

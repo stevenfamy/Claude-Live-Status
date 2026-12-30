@@ -2,6 +2,13 @@
 
 [Deutsch](#deutsch)
 
+## 1.12.0 (2026-12-30, fork by stevenfamy)
+
+- **New:** a card beneath the usage limits shows how full the context window is.
+- **Fixed:** an agent that was already at work when the plugin loaded now shows in the panel.
+- **Fixed (Mac):** the cards fit the panel; the clock and the bar of a row were cut off at the right.
+- **Better:** an agent of a type not seen before gets an estimate of the time left from the other types.
+
 ## 1.11.1 (2026-12-28)
 
 - **Better (Windows):** a large folder is looked through less often for pictures, as on a Mac, and so takes far less of the processor.

@@ -4,7 +4,7 @@ import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 import type { Agent, Call, CardId, Item, Phase, Status, Step, Suggestion, Usage } from '../types'
 import {
   BAND_H, REDRAW, bandSvg, labelOf,
-  HEAD_H, LIMIT_COLOR, PAD, forecastOf, hasRoom, isBookkeeping, isUsing, limitRows, limitsAlt, limitsHeight, limitsSvg, modelName, nameOf, time,
+  CONTEXT_H, HEAD_H, LIMIT_COLOR, PAD, contextAlt, contextRow, contextSvg, forecastOf, hasRoom, isBookkeeping, isUsing, limitRows, limitsAlt, limitsHeight, limitsSvg, modelName, nameOf, time,
 } from './draw'
 import {
   FIGURE_W, FOOT_H, ITEM_H, PILL_H, ROLE, ROW_H, brief, figureSvg, footSvg, headSvg, ideaSvg, isBusy, isLingering, itemSvg, nameOfAgent, nextNr, noteSvg, pillSvg, progressIn, reportIn, restText, roleName, roleOf, rowAlt, rowSvg, rowsOf, stateText, stampSteps, suggestionsIn, tallyHeight, tallySvg, workOf,
@@ -127,7 +127,7 @@ const planFrom = (prev: Step[], tool: string, input: Record<string, unknown>): S
 async function measure($: EngineInterface): Promise<void> {
   const u = await $.session.usage()
   const model = await $.session.model()
-  const next: Usage = { model, limits: u.rateLimits }
+  const next: Usage = { model, limits: u.rateLimits, context: u.context }
   const at = await $.clock.now()
   await update($, now, () => at)
   await update($, usage, () => next)
@@ -310,9 +310,10 @@ export const register: Register = (on, options) => {
     return started
   }))
 
-  // A limit moved a whole point.
+  // A limit moved a whole point, or the context window filled or was compacted.
   on('session.measure', async ($, e, next) => {
     if (e.changed.includes('rateLimits')) await update($, usage, prev => ({ ...prev, limits: e.rateLimits }))
+    if (e.changed.includes('context')) await update($, usage, prev => ({ ...prev, context: e.context }))
     return next(e)
   })
 
@@ -556,6 +557,7 @@ export const register: Register = (on, options) => {
     const limits = limitRows(u.limits ?? [], at)
     const forecast = forecastOf(u.limits ?? [], at)
     const using = isUsing(s, allSubs)
+    const context = contextRow(u.context)
 
     const running = all.filter(c => c.state === 'läuft').reverse()
     const crew = rowsOf(s, steps, running, allSubs, await read($, typical), at)
@@ -726,7 +728,7 @@ export const register: Register = (on, options) => {
       const noted = isNoted ? noteOf(chosen, { up: true, down: true }) : null
       const agentsHeight = HEAD_H + tallyHeight(work.bar, countBelow) + rows * ITEM_H + crew.length * ROW_H + FOOT_H + (noted ? noted.height + (noted.isMain ? 0 : PILL_H) : 0)
       const ideasHeight = offered.length ? HEAD_H + offered.reduce((n, x) => n + x.height, 0) + PILL_H + FOOT_H : 0
-      const heights = [limitsHeight(limits, forecast), asks ? ASK_H : 0, agentsHeight, ideasHeight, isEmpty ? EMPTY_H : 0].filter(h => h > 0)
+      const heights = [limitsHeight(limits, forecast), CONTEXT_H, asks ? ASK_H : 0, agentsHeight, ideasHeight, isEmpty ? EMPTY_H : 0].filter(h => h > 0)
       const others = heights.reduce((n, h) => n + h, 0) + GAP * (heights.length - 1 + (picture ? 1 : 0) + (way ? 1 : 0))
       const least = Math.round(full * 0.6) + (ways.at(-1)?.height ?? 0)
       // Of a long plan the next steps show, as many as there is room for, two in any case; the rest is one line.
@@ -746,6 +748,10 @@ export const register: Register = (on, options) => {
           draw: () => (
             <Svg source={limitsSvg(W, limits, using, forecast)} alt={limitsAlt(limits, using, forecast)} width={W} height={limitsHeight(limits, forecast)} />
           ),
+        },
+        context: {
+          height: CONTEXT_H,
+          draw: () => <Svg source={contextSvg(W, context)} alt={contextAlt(context)} width={W} height={CONTEXT_H} />,
         },
         ask: asks && {
           height: ASK_H,
@@ -890,6 +896,7 @@ export const register: Register = (on, options) => {
       const ids = await arranged($, shown)
       const names: Record<CardId, string> = {
         limits: tr('Usage limits', 'Nutzungslimit'),
+        context: context.name,
         ask: tr('Approval', 'Abnahme'),
         agents: tr('Agents', 'Agenten'),
         ideas: tr('Suggestions', 'Vorschläge'),
@@ -935,6 +942,15 @@ export const register: Register = (on, options) => {
           {limits.length === 0 && <Text dimColor>{tr('Comes with the next answer.', 'Kommt mit der nächsten Antwort.')}</Text>}
           {forecast && <Text color={LIMIT_COLOR[forecast.level][1]}>{forecast.text}</Text>}
         </Box>
+        <Text>
+          <Text weight="semibold">{context.name}</Text>{' '}
+          {context.value && (
+            <Text weight="semibold" color={LIMIT_COLOR[context.level][1]}>
+              {context.value}{' '}
+            </Text>
+          )}
+          <Text dimColor>{context.note}</Text>
+        </Text>
         <Box flexDirection="column">
           <Text weight="semibold">{tr('Agents', 'Agenten')} · {count}</Text>
           {crew.map(d => (

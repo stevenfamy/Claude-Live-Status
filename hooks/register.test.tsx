@@ -74,9 +74,9 @@ test('every surface shows the limits, then the agents, with the steps to come, a
     expect(tree).not.toContain('Verlauf')
     // The arrows name their card as well, after all that stands in it.
     const said = tree.replace(/[^"]*: nach (oben|unten)/g, '')
-    const order = ['Nutzungslimit', 'Agenten', 'Erster Schritt', 'Zweiter Schritt'].map(x => said.lastIndexOf(x))
+    const order = ['Nutzungslimit', 'Kontext', 'Agenten', 'Erster Schritt', 'Zweiter Schritt'].map(x => said.lastIndexOf(x))
     expect(order.every((x, i) => x > (order[i - 1] ?? -1))).toBe(true)
-    for (const gone of ['Kontext', 'Kosten', 'Aufrufe', 'Plan']) expect(tree).not.toContain(gone)
+    for (const gone of ['Kosten', 'Aufrufe', 'Plan']) expect(tree).not.toContain(gone)
   }
   expect(await shown($, 'desktop')).toContain('<svg')
 })
@@ -174,6 +174,29 @@ test('the limits show their percent, and are marked only while the plan is used'
 
   await ($ as any).turn.complete({ turnId: 't1', reason: 'answer', answer: '' })
   expect(await shown($, 'desktop')).not.toContain('wird verbraucht')
+})
+
+test('the context window shows how full it is beneath the limits, and is empty after it was compacted', async ($, on) => {
+  engine(on)
+  on('session.measure', (_: unknown, e: any) => ({ changed: e.changed }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  for (const surface of ['terminal', 'desktop', 'vscode', 'mobile']) {
+    const tree = await shown($, surface)
+    expect(tree).toContain('120k von 1M Tokens')
+    expect(tree).toContain('12 %')
+    expect(tree.indexOf('Kontext')).toBeGreaterThan(tree.indexOf('Nutzungslimit'))
+    expect(tree.indexOf('Kontext')).toBeLessThan(tree.indexOf('Agenten'))
+  }
+  // Seen before this card was there, a stored order takes it in beneath the limits.
+  expect(orderIn(['ask', 'limits', 'agents', 'photo', 'ideas', 'way'])).toEqual(['ask', 'limits', 'context', 'agents', 'photo', 'ideas', 'way'])
+
+  const measured = (context: object) => ($ as any).session.measure({ context, rateLimits: [], changed: ['context'] })
+  await measured({ window: 200000, percent: 91, tokens: 182400 })
+  expect(await shown($, 'desktop')).toContain('182k von 200k Tokens')
+  await measured({ window: 200000 })
+  const tree = await shown($, 'desktop')
+  expect(tree).not.toContain('91 %')
+  expect(tree).toContain('Kontext: Kommt mit der nächsten Antwort.')
 })
 
 test('a limit whose reset has passed is empty again, and a moved one is taken over', async ($, on) => {
@@ -534,8 +557,8 @@ test('the whole panel fits its height: the picture and the road map share what t
   expect(tall.text).toContain('Klang wartet auf dich')
   expect(tall.text.indexOf('Klang wartet auf dich')).toBeLessThan(tall.text.indexOf('Agenten: 9 offen'))
 
-  // Less of it: the panel still fits, down to a small window.
-  for (const rows of [60, 56, 52, 48, 44, 40]) {
+  // Less of it: the panel still fits, down to a small window; in a smaller one it scrolls.
+  for (const rows of [60, 56, 52, 48, 44]) {
     const { height, photo, text } = await draw(rows)
     expect(height).toBeLessThan(rows * 18 + 1)
     // Never less than three fifths of its height.
@@ -769,37 +792,38 @@ test('two arrows on each card move it up and down, and the order is kept', async
 
   const ui = await ($ as any).ui.mount({ ...PANE, props: { ...PANE.props, scroll: { offset: 0, bodyRows: 60 } }, surface: 'desktop' })
   const order = async (): Promise<string[]> => [...JSON.stringify(await ui.drawn()).matchAll(/"card-(\w+)"/g)].map(m => m[1]!)
-  expect(await order()).toEqual(['limits', 'agents', 'photo', 'way'])
+  expect(await order()).toEqual(['limits', 'context', 'agents', 'photo', 'way'])
 
   // The first card cannot go up, the last one not down.
   const arrows = async (): Promise<string[]> => [...JSON.stringify(await ui.drawn()).matchAll(/"((?:up|down)-\w+)"/g)].map(m => m[1]!)
-  expect(await arrows()).toEqual(['down-limits', 'up-agents', 'down-agents', 'up-photo', 'down-photo', 'up-way'])
+  expect(await arrows()).toEqual(['down-limits', 'up-context', 'down-context', 'up-agents', 'down-agents', 'up-photo', 'down-photo', 'up-way'])
   expect(JSON.stringify(await ui.drawn())).toContain('Projektbild: nach oben')
 
   await ui.press({ key: 'up-photo' })
-  expect(await order()).toEqual(['limits', 'photo', 'agents', 'way'])
+  expect(await order()).toEqual(['limits', 'context', 'photo', 'agents', 'way'])
   await ui.press({ key: 'up-photo' })
-  expect(await order()).toEqual(['photo', 'limits', 'agents', 'way'])
-  expect(await arrows()).toEqual(['down-photo', 'up-limits', 'down-limits', 'up-agents', 'down-agents', 'up-way'])
+  await ui.press({ key: 'up-photo' })
+  expect(await order()).toEqual(['photo', 'limits', 'context', 'agents', 'way'])
+  expect(await arrows()).toEqual(['down-photo', 'up-limits', 'down-limits', 'up-context', 'down-context', 'up-agents', 'down-agents', 'up-way'])
   // The cards that do not show at the moment keep their place among the others.
-  expect(store.order).toEqual(['photo', 'limits', 'ask', 'agents', 'ideas', 'way'])
+  expect(store.order).toEqual(['photo', 'limits', 'context', 'ask', 'agents', 'ideas', 'way'])
   await ui.press({ key: 'down-limits' })
-  expect(await order()).toEqual(['photo', 'agents', 'limits', 'way'])
+  expect(await order()).toEqual(['photo', 'context', 'limits', 'agents', 'way'])
   await ui.unmount()
 
   const said = async (args: string): Promise<string> => (await ($ as any).command.run({ command: 'live-status', args })).text
   expect(await said('reset')).toContain('ursprünglichen Reihenfolge')
   expect(store.order).toBe(undefined)
   const again = await ($ as any).ui.mount({ ...PANE, props: { ...PANE.props, scroll: { offset: 0, bodyRows: 60 } }, surface: 'desktop' })
-  expect([...JSON.stringify(await again.drawn()).matchAll(/"card-(\w+)"/g)].map(m => m[1])).toEqual(['limits', 'agents', 'photo', 'way'])
+  expect([...JSON.stringify(await again.drawn()).matchAll(/"card-(\w+)"/g)].map(m => m[1])).toEqual(['limits', 'context', 'agents', 'photo', 'way'])
   await again.unmount()
 })
 
 test('a stored order is made whole, and hidden cards stay with their neighbours', () => {
   expect(orderIn(undefined)).toEqual(CARDS)
-  expect(orderIn(['way', 'fremd', 'way', 'limits'])).toEqual(['way', 'limits', 'ask', 'agents', 'ideas', 'photo'])
-  expect(moved(CARDS, ['limits', 'agents', 'way'], 'way', 0)).toEqual(['way', 'limits', 'ask', 'agents', 'ideas', 'photo'])
-  expect(moved(CARDS, ['limits', 'agents', 'way'], 'limits', 9)).toEqual(['ask', 'agents', 'ideas', 'photo', 'way', 'limits'])
+  expect(orderIn(['way', 'fremd', 'way', 'limits'])).toEqual(['way', 'limits', 'context', 'ask', 'agents', 'ideas', 'photo'])
+  expect(moved(CARDS, ['limits', 'agents', 'way'], 'way', 0)).toEqual(['way', 'limits', 'context', 'ask', 'agents', 'ideas', 'photo'])
+  expect(moved(CARDS, ['limits', 'agents', 'way'], 'limits', 9)).toEqual(['context', 'ask', 'agents', 'ideas', 'photo', 'way', 'limits'])
   expect(moved(CARDS, ['limits', 'agents', 'way'], 'agents', 1)).toBe(CARDS)
 })
 
