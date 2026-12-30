@@ -2,6 +2,10 @@
 
 [Deutsch](#deutsch)
 
+## 1.14.1 (2026-12-30, fork by stevenfamy)
+
+- **Better:** the folder card takes two lines instead of four.
+
 ## 1.14.0 (2026-12-30, fork by stevenfamy)
 
 - **New:** a card names the folder, its branch (with what is still to push or pull), whether it is a worktree, and what is not committed yet.

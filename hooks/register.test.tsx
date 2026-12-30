@@ -211,7 +211,7 @@ test('the folder card names branch, worktree and what is not committed, and foll
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile']) {
     const tree = await shown($, surface)
-    for (const said of ['app-fix', 'fix/login ↑2 ↓1', 'gehört zu app', '2 geändert, 2 neu, 1 gelöscht']) expect(tree).toContain(said)
+    for (const said of ['app-fix', 'fix/login ↑2 ↓1', 'Worktree von app', '5 Änderungen']) expect(tree).toContain(said)
   }
 
   // Everything committed, and back in the main folder with no branch checked out.
@@ -219,7 +219,8 @@ test('the folder card names branch, worktree and what is not committed, and foll
   status = '# branch.oid 304b14b89273\n# branch.head (detached)\n'
   await $.tool.call({ tool: 'Bash', command: 'git commit' })
   const clean = await shown($, 'desktop')
-  for (const said of ['keiner, bei 304b14b', 'Hauptordner', 'alles committet']) expect(clean).toContain(said)
+  for (const said of ['kein Branch, bei 304b14b', 'sauber']) expect(clean).toContain(said)
+  expect(clean).not.toContain('Worktree')
 
   status = '# branch.oid (initial)\n# branch.head main\nu UU N... 1 1 1 1 a a a x.ts\n'
   await $.tool.call({ tool: 'Bash', command: 'git merge' })
@@ -228,8 +229,8 @@ test('the folder card names branch, worktree and what is not committed, and foll
   exitCode = 128
   await $.tool.call({ tool: 'Bash', command: 'rm -rf .git' })
   const bare = await shown($, 'desktop')
-  expect(bare).toContain('Kein Git-Repository')
-  expect(bare).not.toContain('Hauptordner')
+  expect(bare).toContain('kein Git')
+  expect(bare).not.toContain('Konflikt')
 })
 
 test('the picture card can be removed for good, is no longer searched for, and comes back by command', async ($, on) => {

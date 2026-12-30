@@ -17,7 +17,7 @@ import { BELL_W, QUICK, bellSvg, chime, chimesOn, loadChimes, toggleChimes } fro
 import { GAP, roomOf, shareOut } from './layout'
 import { ARROW_W, EMPTY_H, arrowSvg, emptySvg, heightOf, leaf, loadPhotoWanted, openPhoto, photoNow, photoSvg, photoWanted, togglePhoto, watchPhotos } from './photo'
 import { HIDE_H, SHIFT_W, arranged, hideSvg, loadOrder, resetOrder, shift, shiftArrows } from './order'
-import { REPO_COLOR, readRepo, repoAlt, repoHeight, repoLines, repoName, repoNow, repoSvg } from './repo'
+import { REPO_COLOR, readRepo, repoAlt, repoHeight, repoNow, repoRow, repoSvg } from './repo'
 import type { Telling } from './roadmap'
 import { ASK_H, acceptText, askSvg, isWayWide, readRoadmap, roadmapNow, roadmapView, waitingIn, wayAlt, wayCard, widenWay } from './roadmap'
 
@@ -570,6 +570,7 @@ export const register: Register = (on, options) => {
     const using = isUsing(s, allSubs)
     const context = contextRow(u.context)
     const repo = await repoNow($)
+    const folder = repo && repoRow(repo)
 
     const running = all.filter(c => c.state === 'läuft').reverse()
     const crew = rowsOf(s, steps, running, allSubs, await read($, typical), at)
@@ -982,16 +983,12 @@ export const register: Register = (on, options) => {
           )}
           <Text dimColor>{context.note}</Text>
         </Text>
-        {repo && (
-          <Box flexDirection="column">
-            <Text weight="semibold">{repoName(repo)}</Text>
-            {repoLines(repo).map(l => (
-              <Text key={`repo-${l.name}`} wrap="truncate-end">
-                <Text dimColor>{l.name}</Text>{' '}
-                <Text dimColor={l.cls === 'm'} color={l.cls === 't' || l.cls === 'm' ? undefined : REPO_COLOR[l.cls][1]}>{l.value}</Text>
-              </Text>
-            ))}
-          </Box>
+        {folder && (
+          <Text wrap="truncate-end">
+            <Text weight="semibold">{folder.name}</Text>{' '}
+            <Text color={REPO_COLOR[folder.cls][1]}>{folder.state}</Text>{' '}
+            <Text dimColor>{[folder.branch, folder.tree].filter(Boolean).join(' · ')}</Text>
+          </Text>
         )}
         <Box flexDirection="column">
           <Text weight="semibold">{tr('Agents', 'Agenten')} · {count}</Text>

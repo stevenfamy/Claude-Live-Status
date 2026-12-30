@@ -3,7 +3,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { Repo } from '../types'
-import { AMBER, GREEN, HEAD_H, PAD, RED, fit, slab, svg, text } from './draw'
+import { AMBER, GREEN, HEAD_H, PAD, RED, cardHead, fit, slab, svg, text, widthOf } from './draw'
 import type { Pair } from './draw'
 import { tr } from './lang'
 
@@ -26,7 +26,7 @@ export const repoIn = (places: string, status: string): Repo | null => {
     else if (mark === 'u') git.conflicts++
     else if (mark === '1' || mark === '2') git[what.includes('D') ? 'gone' : what.includes('A') ? 'fresh' : 'changed']++
   }
-  if (git.branch === '(detached)') git.branch = tr(`none, at ${commit}`, `keiner, bei ${commit}`)
+  if (git.branch === '(detached)') git.branch = tr(`no branch, at ${commit}`, `kein Branch, bei ${commit}`)
   // A worktree of its own has its data within those of the main folder.
   return { path, git: { ...git, ...(own !== common && { main: nameIn(common.replace(/[\\/]\.git$/, '')) }) } }
 }
@@ -54,42 +54,42 @@ export async function repoNow($: EngineInterface): Promise<Repo | null> {
   return await read($, repo)
 }
 
-export type RepoLine = { name: string; value: string; cls: 't' | 'm' | 'ok' | 'open' | 'bad' }
-export const REPO_COLOR = { ok: GREEN, open: AMBER, bad: RED } satisfies Record<string, Pair>
+export const REPO_COLOR = { m: ['#8b8983', '#8a8882'], ok: GREEN, open: AMBER, bad: RED } satisfies Record<string, Pair>
+export type RepoRow = { name: string; state: string; cls: keyof typeof REPO_COLOR; branch: string; tree: string }
 
-export const repoName = (r: Repo): string => nameIn(r.path)
-
-/** The lines beneath the folder's name. */
-export const repoLines = ({ git: g }: Repo): RepoLine[] => {
-  if (!g) return [{ name: 'Git', value: tr('No Git repository', 'Kein Git-Repository'), cls: 'm' }]
-  const open = [
-    g.conflicts && tr(`${g.conflicts} ${g.conflicts > 1 ? 'conflicts' : 'conflict'}`, `${g.conflicts} ${g.conflicts > 1 ? 'Konflikte' : 'Konflikt'}`),
-    g.changed && tr(`${g.changed} edited`, `${g.changed} geändert`),
-    g.fresh && tr(`${g.fresh} new`, `${g.fresh} neu`),
-    g.gone && tr(`${g.gone} deleted`, `${g.gone} gelöscht`),
-  ].filter(Boolean)
-  return [
-    { name: 'Branch', value: [g.branch, g.ahead && `↑${g.ahead}`, g.behind && `↓${g.behind}`].filter(Boolean).join(' '), cls: 't' },
-    { name: 'Worktree', value: g.main ? tr(`linked to ${g.main}`, `gehört zu ${g.main}`) : tr('main folder', 'Hauptordner'), cls: g.main ? 't' : 'm' },
-    { name: tr('Changes', 'Offen'), value: open.join(', ') || tr('all committed', 'alles committet'), cls: g.conflicts ? 'bad' : open.length ? 'open' : 'ok' },
-  ]
+/** The folder and how it stands, then its branch; a worktree is named only where it is one. */
+export const repoRow = ({ path, git: g }: Repo): RepoRow => {
+  const name = nameIn(path)
+  if (!g) return { name, state: tr('no Git', 'kein Git'), cls: 'm', branch: '', tree: '' }
+  const open = g.changed + g.fresh + g.gone
+  return {
+    name,
+    ...(g.conflicts
+      ? { state: g.conflicts > 1 ? tr(`${g.conflicts} conflicts`, `${g.conflicts} Konflikte`) : tr('1 conflict', '1 Konflikt'), cls: 'bad' }
+      : open
+        ? { state: open > 1 ? tr(`${open} changes`, `${open} Änderungen`) : tr('1 change', '1 Änderung'), cls: 'open' }
+        : { state: tr('clean', 'sauber'), cls: 'ok' }),
+    branch: [g.branch, g.ahead && `↑${g.ahead}`, g.behind && `↓${g.behind}`].filter(Boolean).join(' '),
+    tree: g.main ? tr(`worktree of ${g.main}`, `Worktree von ${g.main}`) : '',
+  }
 }
 
-const LINE_H = 18
-const VALUE_X = PAD + 62
-export const repoHeight = (r: Repo): number => HEAD_H + repoLines(r).length * LINE_H + 8
-export const repoAlt = (r: Repo): string => `${tr('Folder', 'Ordner')}: ${r.path}. ${repoLines(r).map(l => `${l.name}: ${l.value}`).join('. ')}`
+export const repoHeight = (r: Repo): number => HEAD_H + (r.git ? 20 : 4)
+export const repoAlt = (r: Repo): string => {
+  const { state, branch, tree } = repoRow(r)
+  return `${tr('Folder', 'Ordner')}: ${[r.path, branch, tree, state].filter(Boolean).join(', ')}`
+}
 
-export const repoSvg = (W: number, r: Repo): string =>
-  svg(
+export const repoSvg = (W: number, r: Repo): string => {
+  const { name, state, cls, branch, tree } = repoRow(r)
+  const room = W - 2 * PAD
+  // The branch gives way first, down to half of the line.
+  const beside = tree && fit(`  ·  ${tree}`, 12.5, room / 2)
+  return svg(
     W,
     repoHeight(r),
     REPO_COLOR,
-    `${slab(W, repoHeight(r), { top: true, bottom: true })}${text(PAD, 24, fit(repoName(r), 15.75, W - 2 * PAD), { size: 15, weight: 600 })}
-${repoLines(r)
-  .map((l, i) => {
-    const y = HEAD_H + 13 + i * LINE_H
-    return `${text(PAD, y, l.name, { size: 12, cls: 'm' })}${text(VALUE_X, y, fit(l.value, 13, W - PAD - VALUE_X), { size: 12, weight: l.cls === 'm' ? 400 : 600, cls: l.cls })}`
-  })
-  .join('')}`,
+    `${slab(W, repoHeight(r), { top: true, bottom: true })}${cardHead(W - PAD, fit(name, 15.75, room - widthOf(state, 13) - 12), '', '', '')}${text(W - PAD, 24, state, { size: 12.5, weight: 600, cls, end: true })}
+${branch && text(PAD, 42, fit(branch, 12.5, room - widthOf(beside, 12.5)) + beside, { size: 12, cls: 's' })}`,
   )
+}
