@@ -236,7 +236,7 @@ export const rowsOf = (
             : tr('Did not work out', 'Hat nicht geklappt'),
       clock: time((a.endedAt ?? Math.max(now, a.startedAt)) - a.startedAt),
       ...(isRunning && { ticks: Math.max(0, now - a.startedAt) }),
-      rest: isRunning ? restOf(a, now, median(typical[a.type ?? ''] ?? [])) : { share: a.state === 'fertig' ? 1 : 0 },
+      rest: isRunning ? restOf(a, now, median(typical[a.type ?? ''] ?? []) ?? median(Object.values(typical).flat())) : { share: a.state === 'fertig' ? 1 : 0 },
     })
   }
   return rows.slice(0, MOST)

@@ -243,10 +243,20 @@ const ENDED: Readonly<Record<string, 'fertig' | 'fehler'>> = { completed: 'ferti
 
 // Checks the agents shown at work against the session's own list: one can end unheard, such as while this plugin reloads.
 // When it ended is not known, so it is ticked off without a time; one the session no longer knows is not listed any more.
+// One at work whose start was not heard, such as from before this plugin was loaded, is taken in.
 async function settleAgents($: EngineInterface): Promise<void> {
   const before = (await read($, agents)).filter(a => a.state === 'läuft')
-  if (!before.length) return
-  const listed = new Map((await $.agent.list()).map(a => [a.id, a.status as string]))
+  const session = await $.agent.list()
+  const listed = new Map(session.map(a => [a.id, a.status as string]))
+  const unheard = session.filter(a => !ENDED[a.status])
+  if (unheard.length) await update($, agents, list =>
+    unheard.reduce((all, a) => {
+      if (all.some(x => x.id === a.id)) return all
+      const description = short(a.description || a.type, 90)
+      const agent: Agent = { id: a.id, description, model: a.model ?? '', startedAt: a.startTime, state: 'läuft', last: '', type: a.type, role: roleOf(a.type, a.description, '') }
+      return [...all, { ...agent, nr: nextNr(all, agent) }]
+    }, list).slice(-30),
+  )
   const over = new Map(before.filter(a => !listed.has(a.id) || ENDED[listed.get(a.id)!]).map(a => [a.id, a.startedAt]))
   if (!over.size) return
   await update($, agents, list =>
@@ -371,6 +381,7 @@ export const register: Register = (on, options) => {
         stepsBefore,
       }))
     } else {
+      if (!(await read($, agents)).some(a => a.id === e.agentId)) void settleAgents($).catch(() => undefined)
       // An agent woken by a message starts a new run.
       const at = await $.clock.now()
       await update($, agents, list =>

@@ -257,6 +257,11 @@ test('an agent is shown while it works, celebrates, and is ticked off', async ($
   await say('composer', 't3')
 
   // The next of its type is estimated from the last.
+  // So is one of a type not seen before, from the others.
+  await spawn($, 'Etwas Neues', 'nie-gesehen')
+  expect(await shown($, 'desktop')).toContain('noch ≈ 60 s')
+  await ($ as any).turn.complete({ turnId: 'x', agentId: 'a2', reason: 'aborted', answer: '' })
+  clock.at += 10_000
   await spawn($, 'Noch eine Suche', 'Explore')
   expect(await shown($, 'desktop')).toContain('noch ≈ 60 s')
   expect(await shown($, 'desktop')).toContain('1 aktiv')
@@ -826,6 +831,30 @@ test('an agent that ended unheard while the plugin reloaded is not shown at work
   listed = [{ id: ids[0]!, status: 'waiting' }]
   await ($ as any).turn.start({ text: 'Weiter', turnId: 't2' })
   expect(await shown($, 'desktop')).toContain('Alpha suchen')
+})
+
+test('an agent already at work when the plugin loads is shown, and ends like any other', async ($, on) => {
+  const clock = { at: 1000 }
+  withAgents(on, clock)
+  const listed = [
+    { id: 'x1', status: 'running', description: 'Epsilon suchen', type: 'Explore', startTime: 500 },
+    { id: 'x2', status: 'completed', description: 'Zeta suchen', type: 'Explore', startTime: 500 },
+  ]
+  on('agent.list', () => ({ value: listed }) as any)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const tree = await shown($, 'desktop')
+  expect(tree).toContain('1 aktiv')
+  expect(tree).toContain('Epsilon suchen')
+  expect(tree).not.toContain('Zeta suchen')
+
+  // One that starts without a spawn being heard, such as a forked skill.
+  listed.push({ id: 'x3', status: 'running', description: 'Eta suchen', type: 'Explore', startTime: 500 })
+  await ($ as any).turn.start({ text: '', turnId: 't1', agentId: 'x3' })
+  expect(await shown($, 'desktop')).toContain('Eta suchen')
+
+  clock.at = 5000
+  await ($ as any).turn.complete({ turnId: 'x', agentId: 'x1', reason: 'answer', answer: 'Fertig.' })
+  expect(await shown($, 'desktop')).toContain('1 aktiv')
 })
 
 for (const [platform, narrow, wide] of [['macos', 403, 1078], ['windows', 357, 924]] as const)
