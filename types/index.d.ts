@@ -122,7 +122,7 @@ export type Usage = {
   cache?: Cache
 }
 
-/** The conversation's prompt cache: when it expires, and the tokens to be cached anew once it has. */
+/** The conversation's prompt cache: when it expires, and the tokens it holds, to be cached anew once it has. */
 export type Cache = { expiresAt?: number; ttl: '5m' | '1h'; recacheTokens?: number }
 
 /** The conversation's context window, in tokens; how full it is comes with the first answer, and anew after compacting. */

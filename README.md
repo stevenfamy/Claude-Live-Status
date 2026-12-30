@@ -42,7 +42,7 @@ claude plugin update live-status@claude-live-status
 
 - **Usage limits:** 5 hours and week, when they reset, and whether they last at your pace.
 - **Context:** how full the context window is, in tokens and percent.
-- **Cache:** whether the prompt cache is warm, and for how long, or cold.
+- **Cache:** whether the prompt cache is warm or cold, how many tokens it holds, and for how long.
 - **Folder:** its name, how many changes are not committed yet, the branch, and the main folder of a worktree.
 - **Agents:** an animated figure for each trade, what it is doing, for how long, and an estimate of the time left.
 - **Steps** of the current task: done, running and still to come.

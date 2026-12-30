@@ -244,6 +244,7 @@ const until = (ms: number): string => {
   const min = Math.max(1, Math.ceil(ms / 60000))
   if (min < 60) return tr(`${min} min`, `${min} Min.`)
   const h = Math.floor(min / 60)
+  if (h < 24 && min % 60 === 0) return tr(`${h} h`, `${h} Std.`)
   if (h < 24) return tr(`${h} h ${min % 60} min`, `${h} Std. ${min % 60} Min.`)
   return tr(`${Math.floor(h / 24)} d ${h % 24} h`, `${Math.floor(h / 24)} T. ${h % 24} Std.`)
 }
@@ -391,10 +392,13 @@ export const cacheRow = (c: Cache | undefined, at: number): CacheRow | null => {
   if (!c) return null
   const left = (c.expiresAt ?? 0) - at
   const isWarm = left > 0
+  const size = c.recacheTokens ? tokens(c.recacheTokens) : ''
   return {
     name: 'Cache',
     value: isWarm ? 'warm' : tr('cold', 'kalt'),
-    note: isWarm ? tr(`${until(left)} left`, `noch ${until(left)}`) : c.recacheTokens ? tr(`${tokens(c.recacheTokens)} tokens to reload`, `${tokens(c.recacheTokens)} Tokens neu laden`) : '',
+    note: isWarm
+      ? size ? tr(`${size} cached · ${until(left)}`, `${size} im Cache · ${until(left)}`) : tr(`${until(left)} left`, `noch ${until(left)}`)
+      : size && tr(`${size} tokens to reload`, `${size} Tokens neu laden`),
     cls: !isWarm ? 'cold' : left < (c.ttl === '1h' ? 360_000 : 30_000) ? 'soon' : 'warm',
   }
 }

@@ -212,7 +212,7 @@ test('the cache is warm until it expires, then cold with what has to be loaded a
   await measured({ isWarm: true, expiresAt: 1000 + 42 * 60_000, ttl: '1h', recacheTokens: 236_400 })
   for (const surface of ['terminal', 'desktop', 'vscode', 'mobile']) {
     const tree = await shown($, surface)
-    expect(tree).toContain('noch 42 Min.')
+    expect(tree).toContain('236k im Cache · 42 Min.')
     // As a word to read, not as the name of a color.
     expect(tree).toMatch(/[>"]warm[<"]/)
   }
@@ -224,6 +224,11 @@ test('the cache is warm until it expires, then cold with what has to be loaded a
     expect(tree).toContain('kalt')
     expect(tree).not.toMatch(/[>"]warm[<"]/)
   }
+  // Right after an answer, and just compacted, when its size is not known.
+  await measured({ isWarm: true, expiresAt: clock.at + 3_599_000, ttl: '1h', recacheTokens: 236_400 })
+  expect(await shown($, 'desktop')).toContain('>236k im Cache · 1 Std.<')
+  await measured({ isWarm: true, expiresAt: clock.at + 120_000, ttl: '1h' })
+  expect(await shown($, 'desktop')).toContain('>noch 2 Min.<')
   await measured({ isWarm: false, ttl: '5m' })
   expect(await shown($, 'desktop')).toContain('kalt')
 })
