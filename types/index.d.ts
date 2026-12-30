@@ -10,8 +10,14 @@ export type Stretch = {
 }
 export type Roadmap = { goal: string; stretches: Stretch[] }
 
+/** The folder the session works in; without `git` it is no repository. `main` names the main folder of a worktree. */
+export type Repo = {
+  path: string
+  git?: { branch: string; ahead: number; behind: number; changed: number; fresh: number; gone: number; conflicts: number; main?: string }
+}
+
 /** The cards of the panel, by what they show. */
-export type CardId = 'limits' | 'context' | 'ask' | 'agents' | 'ideas' | 'photo' | 'way'
+export type CardId = 'limits' | 'context' | 'repo' | 'ask' | 'agents' | 'ideas' | 'photo' | 'way'
 
 export type Phase = 'bereit' | 'wartet' | 'denkt' | 'schreibt' | 'tool' | 'freigabe'
 
@@ -175,6 +181,7 @@ declare module 'claude-code' {
       // Whether the person wants the picture card at all.
       isPhotoWanted: boolean
       roadmap: Roadmap | null
+      repo: Repo | null
       isWayWide: boolean
       chimes: boolean
       // The cards from top to bottom, and the one in the person's hand.

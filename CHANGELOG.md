@@ -2,6 +2,10 @@
 
 [Deutsch](#deutsch)
 
+## 1.14.0 (2026-12-30, fork by stevenfamy)
+
+- **New:** a card names the folder, its branch (with what is still to push or pull), whether it is a worktree, and what is not committed yet.
+
 ## 1.13.0 (2026-12-30, fork by stevenfamy)
 
 - **New:** the cross on the picture card removes it for all sessions; `/live-status picture` brings it back.

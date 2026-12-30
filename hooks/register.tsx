@@ -17,6 +17,7 @@ import { BELL_W, QUICK, bellSvg, chime, chimesOn, loadChimes, toggleChimes } fro
 import { GAP, roomOf, shareOut } from './layout'
 import { ARROW_W, EMPTY_H, arrowSvg, emptySvg, heightOf, leaf, loadPhotoWanted, openPhoto, photoNow, photoSvg, photoWanted, togglePhoto, watchPhotos } from './photo'
 import { HIDE_H, SHIFT_W, arranged, hideSvg, loadOrder, resetOrder, shift, shiftArrows } from './order'
+import { REPO_COLOR, readRepo, repoAlt, repoHeight, repoLines, repoName, repoNow, repoSvg } from './repo'
 import type { Telling } from './roadmap'
 import { ASK_H, acceptText, askSvg, isWayWide, readRoadmap, roadmapNow, roadmapView, waitingIn, wayAlt, wayCard, widenWay } from './roadmap'
 
@@ -291,9 +292,12 @@ export const register: Register = (on, options) => {
     void openOnce($)
     void watchPhotos($)
     void readRoadmap($)
+    void readRepo($)
     void settleAgents($).catch(() => undefined)
     await loadChimes($)
     await loadOrder($)
+    // Agents and the person's own editor change files too.
+    $.clock.every(REDRAW, () => void readRepo($))
     // A drawn clock runs by itself, one in text needs every second. When nothing runs, once a minute does for the limits.
     $.clock.every(1000, () => {
       void (async () => {
@@ -362,6 +366,7 @@ export const register: Register = (on, options) => {
       void openOnce($)
       void watchPhotos($)
       void readRoadmap($)
+      void readRepo($)
       void settleAgents($).catch(() => undefined)
       const at = await $.clock.now()
       await update($, now, () => at)
@@ -468,7 +473,10 @@ export const register: Register = (on, options) => {
       const end = await $.clock.now()
       await update($, calls, list => list.map(c => (c.id === call.id ? { ...c, state, endedAt: end } : c)))
       if (e.agentId === undefined) {
-        if (!ONLY_READS.test(e.tool) && !isBookkeeping(e.tool)) await readRoadmap($)
+        if (!ONLY_READS.test(e.tool) && !isBookkeeping(e.tool)) {
+          await readRoadmap($)
+          void readRepo($)
+        }
         const open = (await read($, calls)).some(c => c.state === 'läuft' && c.agentId === undefined)
         await update($, status, prev => ({
           ...prev,
@@ -561,6 +569,7 @@ export const register: Register = (on, options) => {
     const forecast = forecastOf(u.limits ?? [], at)
     const using = isUsing(s, allSubs)
     const context = contextRow(u.context)
+    const repo = await repoNow($)
 
     const running = all.filter(c => c.state === 'läuft').reverse()
     const crew = rowsOf(s, steps, running, allSubs, await read($, typical), at)
@@ -732,7 +741,7 @@ export const register: Register = (on, options) => {
       const noted = isNoted ? noteOf(chosen, { up: true, down: true }) : null
       const agentsHeight = HEAD_H + tallyHeight(work.bar, countBelow) + rows * ITEM_H + crew.length * ROW_H + FOOT_H + (noted ? noted.height + (noted.isMain ? 0 : PILL_H) : 0)
       const ideasHeight = offered.length ? HEAD_H + offered.reduce((n, x) => n + x.height, 0) + PILL_H + FOOT_H : 0
-      const heights = [limitsHeight(limits, forecast), CONTEXT_H, asks ? ASK_H : 0, agentsHeight, ideasHeight, isEmpty ? EMPTY_H : 0].filter(h => h > 0)
+      const heights = [limitsHeight(limits, forecast), CONTEXT_H, repo ? repoHeight(repo) : 0, asks ? ASK_H : 0, agentsHeight, ideasHeight, isEmpty ? EMPTY_H : 0].filter(h => h > 0)
       const others = heights.reduce((n, h) => n + h, 0) + GAP * (heights.length - 1 + (picture ? 1 : 0) + (way ? 1 : 0))
       const least = Math.round(full * 0.6) + (ways.at(-1)?.height ?? 0)
       // Of a long plan the next steps show, as many as there is room for, two in any case; the rest is one line.
@@ -756,6 +765,10 @@ export const register: Register = (on, options) => {
         context: {
           height: CONTEXT_H,
           draw: () => <Svg source={contextSvg(W, context)} alt={contextAlt(context)} width={W} height={CONTEXT_H} />,
+        },
+        repo: repo && {
+          height: repoHeight(repo),
+          draw: () => <Svg source={repoSvg(W, repo)} alt={repoAlt(repo)} width={W} height={repoHeight(repo)} />,
         },
         ask: asks && {
           height: ASK_H,
@@ -901,6 +914,7 @@ export const register: Register = (on, options) => {
       const names: Record<CardId, string> = {
         limits: tr('Usage limits', 'Nutzungslimit'),
         context: context.name,
+        repo: tr('Folder', 'Ordner'),
         ask: tr('Approval', 'Abnahme'),
         agents: tr('Agents', 'Agenten'),
         ideas: tr('Suggestions', 'Vorschläge'),
@@ -968,6 +982,17 @@ export const register: Register = (on, options) => {
           )}
           <Text dimColor>{context.note}</Text>
         </Text>
+        {repo && (
+          <Box flexDirection="column">
+            <Text weight="semibold">{repoName(repo)}</Text>
+            {repoLines(repo).map(l => (
+              <Text key={`repo-${l.name}`} wrap="truncate-end">
+                <Text dimColor>{l.name}</Text>{' '}
+                <Text dimColor={l.cls === 'm'} color={l.cls === 't' || l.cls === 'm' ? undefined : REPO_COLOR[l.cls][1]}>{l.value}</Text>
+              </Text>
+            ))}
+          </Box>
+        )}
         <Box flexDirection="column">
           <Text weight="semibold">{tr('Agents', 'Agenten')} · {count}</Text>
           {crew.map(d => (

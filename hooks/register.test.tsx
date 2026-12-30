@@ -189,7 +189,7 @@ test('the context window shows how full it is beneath the limits, and is empty a
     expect(tree.indexOf('Kontext')).toBeLessThan(tree.indexOf('Agenten'))
   }
   // Seen before this card was there, a stored order takes it in beneath the limits.
-  expect(orderIn(['ask', 'limits', 'agents', 'photo', 'ideas', 'way'])).toEqual(['ask', 'limits', 'context', 'agents', 'photo', 'ideas', 'way'])
+  expect(orderIn(['ask', 'limits', 'agents', 'photo', 'ideas', 'way'])).toEqual(['ask', 'limits', 'context', 'repo', 'agents', 'photo', 'ideas', 'way'])
 
   const measured = (context: object) => ($ as any).session.measure({ context, rateLimits: [], changed: ['context'] })
   await measured({ window: 200000, percent: 91, tokens: 182400 })
@@ -198,6 +198,38 @@ test('the context window shows how full it is beneath the limits, and is empty a
   const tree = await shown($, 'desktop')
   expect(tree).not.toContain('91 %')
   expect(tree).toContain('Kontext: Kommt mit der nächsten Antwort.')
+})
+
+test('the folder card names branch, worktree and what is not committed, and follows a change', async ($, on) => {
+  engine(on)
+  on('session.cwd', () => ({ value: '/code/app-fix/src' }))
+  on('tool.call', () => ({ result: {} }))
+  let places = '/code/app-fix\n/code/app/.git/worktrees/app-fix\n/code/app/.git\n'
+  let status = '# branch.oid 304b14b89273\n# branch.head fix/login\n# branch.ab +2 -1\n1 .M N... 1 1 1 a a a.ts\n2 R. N... 1 1 1 a a R100 b.ts\tc.ts\n1 A. N... 1 1 1 a a d.ts\n1 .D N... 1 1 1 a a e.ts\n? f.ts\n'
+  let exitCode = 0
+  on('process.run', (_: unknown, e: any) => ({ value: { exitCode, stdout: e.argv.includes('status') ? status : places, stderr: '' } }) as any)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  for (const surface of ['terminal', 'desktop', 'vscode', 'mobile']) {
+    const tree = await shown($, surface)
+    for (const said of ['app-fix', 'fix/login ↑2 ↓1', 'gehört zu app', '2 geändert, 2 neu, 1 gelöscht']) expect(tree).toContain(said)
+  }
+
+  // Everything committed, and back in the main folder with no branch checked out.
+  places = '/code/app\n/code/app/.git\n/code/app/.git\n'
+  status = '# branch.oid 304b14b89273\n# branch.head (detached)\n'
+  await $.tool.call({ tool: 'Bash', command: 'git commit' })
+  const clean = await shown($, 'desktop')
+  for (const said of ['keiner, bei 304b14b', 'Hauptordner', 'alles committet']) expect(clean).toContain(said)
+
+  status = '# branch.oid (initial)\n# branch.head main\nu UU N... 1 1 1 1 a a a x.ts\n'
+  await $.tool.call({ tool: 'Bash', command: 'git merge' })
+  expect(await shown($, 'desktop')).toContain('1 Konflikt')
+
+  exitCode = 128
+  await $.tool.call({ tool: 'Bash', command: 'rm -rf .git' })
+  const bare = await shown($, 'desktop')
+  expect(bare).toContain('Kein Git-Repository')
+  expect(bare).not.toContain('Hauptordner')
 })
 
 test('the picture card can be removed for good, is no longer searched for, and comes back by command', async ($, on) => {
@@ -441,7 +473,7 @@ test('the newest picture of the project shows, the others can be leafed to, and 
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: 'C:/mod' } }))
   let opened = ''
   on('process.run', (_: unknown, e: any) => {
-    opened = JSON.stringify(e)
+    if (e.argv[0] !== 'git') opened = JSON.stringify(e)
     return { value: { exitCode: 0, stdout: '', stderr: '' } } as any
   })
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
@@ -841,7 +873,7 @@ test('two arrows on each card move it up and down, and the order is kept', async
   expect(await order()).toEqual(['photo', 'limits', 'context', 'agents', 'way'])
   expect(await arrows()).toEqual(['down-photo', 'up-limits', 'down-limits', 'up-context', 'down-context', 'up-agents', 'down-agents', 'up-way'])
   // The cards that do not show at the moment keep their place among the others.
-  expect(store.order).toEqual(['photo', 'limits', 'context', 'ask', 'agents', 'ideas', 'way'])
+  expect(store.order).toEqual(['photo', 'limits', 'context', 'repo', 'ask', 'agents', 'ideas', 'way'])
   await ui.press({ key: 'down-limits' })
   expect(await order()).toEqual(['photo', 'context', 'limits', 'agents', 'way'])
   await ui.unmount()
@@ -856,9 +888,9 @@ test('two arrows on each card move it up and down, and the order is kept', async
 
 test('a stored order is made whole, and hidden cards stay with their neighbours', () => {
   expect(orderIn(undefined)).toEqual(CARDS)
-  expect(orderIn(['way', 'fremd', 'way', 'limits'])).toEqual(['way', 'limits', 'context', 'ask', 'agents', 'ideas', 'photo'])
-  expect(moved(CARDS, ['limits', 'agents', 'way'], 'way', 0)).toEqual(['way', 'limits', 'context', 'ask', 'agents', 'ideas', 'photo'])
-  expect(moved(CARDS, ['limits', 'agents', 'way'], 'limits', 9)).toEqual(['context', 'ask', 'agents', 'ideas', 'photo', 'way', 'limits'])
+  expect(orderIn(['way', 'fremd', 'way', 'limits'])).toEqual(['way', 'limits', 'context', 'repo', 'ask', 'agents', 'ideas', 'photo'])
+  expect(moved(CARDS, ['limits', 'agents', 'way'], 'way', 0)).toEqual(['way', 'limits', 'context', 'repo', 'ask', 'agents', 'ideas', 'photo'])
+  expect(moved(CARDS, ['limits', 'agents', 'way'], 'limits', 9)).toEqual(['context', 'repo', 'ask', 'agents', 'ideas', 'photo', 'way', 'limits'])
   expect(moved(CARDS, ['limits', 'agents', 'way'], 'agents', 1)).toBe(CARDS)
 })
 
