@@ -189,7 +189,7 @@ test('the context window shows how full it is beneath the limits, and is empty a
     expect(tree.indexOf('Kontext')).toBeLessThan(tree.indexOf('Agenten'))
   }
   // Seen before this card was there, a stored order takes it in beneath the limits.
-  expect(orderIn(['ask', 'limits', 'agents', 'photo', 'ideas', 'way'])).toEqual(['ask', 'limits', 'context', 'repo', 'agents', 'photo', 'ideas', 'way'])
+  expect(orderIn(['ask', 'limits', 'agents', 'photo', 'ideas', 'way'])).toEqual(['ask', 'limits', 'context', 'cache', 'repo', 'agents', 'photo', 'ideas', 'way'])
 
   const measured = (context: object) => ($ as any).session.measure({ context, rateLimits: [], changed: ['context'] })
   await measured({ window: 200000, percent: 91, tokens: 182400 })
@@ -198,6 +198,34 @@ test('the context window shows how full it is beneath the limits, and is empty a
   const tree = await shown($, 'desktop')
   expect(tree).not.toContain('91 %')
   expect(tree).toContain('Kontext: Kommt mit der nächsten Antwort.')
+})
+
+test('the cache is warm until it expires, then cold with what has to be loaded anew', async ($, on) => {
+  const clock = { at: 1000 }
+  engine(on, undefined, [], clock)
+  on('session.measure', (_: unknown, e: any) => ({ changed: e.changed }))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  // Nothing is known of it before the first answer.
+  expect(await shown($, 'desktop')).not.toContain('card-cache')
+
+  const measured = (promptCache: object) => ($ as any).session.measure({ context: { window: 1000000 }, rateLimits: [], promptCache, changed: ['promptCache'] })
+  await measured({ isWarm: true, expiresAt: 1000 + 42 * 60_000, ttl: '1h', recacheTokens: 236_400 })
+  for (const surface of ['terminal', 'desktop', 'vscode', 'mobile']) {
+    const tree = await shown($, surface)
+    expect(tree).toContain('noch 42 Min.')
+    // As a word to read, not as the name of a color.
+    expect(tree).toMatch(/[>"]warm[<"]/)
+  }
+  // Nobody says so when it expires: the clock alone does.
+  clock.at = 1000 + 43 * 60_000
+  for (const surface of ['terminal', 'desktop', 'vscode', 'mobile']) {
+    const tree = await shown($, surface)
+    expect(tree).toContain('236k Tokens neu laden')
+    expect(tree).toContain('kalt')
+    expect(tree).not.toMatch(/[>"]warm[<"]/)
+  }
+  await measured({ isWarm: false, ttl: '5m' })
+  expect(await shown($, 'desktop')).toContain('kalt')
 })
 
 test('the folder card names branch, worktree and what is not committed, and follows a change', async ($, on) => {
@@ -874,7 +902,7 @@ test('two arrows on each card move it up and down, and the order is kept', async
   expect(await order()).toEqual(['photo', 'limits', 'context', 'agents', 'way'])
   expect(await arrows()).toEqual(['down-photo', 'up-limits', 'down-limits', 'up-context', 'down-context', 'up-agents', 'down-agents', 'up-way'])
   // The cards that do not show at the moment keep their place among the others.
-  expect(store.order).toEqual(['photo', 'limits', 'context', 'repo', 'ask', 'agents', 'ideas', 'way'])
+  expect(store.order).toEqual(['photo', 'limits', 'context', 'cache', 'repo', 'ask', 'agents', 'ideas', 'way'])
   await ui.press({ key: 'down-limits' })
   expect(await order()).toEqual(['photo', 'context', 'limits', 'agents', 'way'])
   await ui.unmount()
@@ -889,9 +917,9 @@ test('two arrows on each card move it up and down, and the order is kept', async
 
 test('a stored order is made whole, and hidden cards stay with their neighbours', () => {
   expect(orderIn(undefined)).toEqual(CARDS)
-  expect(orderIn(['way', 'fremd', 'way', 'limits'])).toEqual(['way', 'limits', 'context', 'repo', 'ask', 'agents', 'ideas', 'photo'])
-  expect(moved(CARDS, ['limits', 'agents', 'way'], 'way', 0)).toEqual(['way', 'limits', 'context', 'repo', 'ask', 'agents', 'ideas', 'photo'])
-  expect(moved(CARDS, ['limits', 'agents', 'way'], 'limits', 9)).toEqual(['context', 'repo', 'ask', 'agents', 'ideas', 'photo', 'way', 'limits'])
+  expect(orderIn(['way', 'fremd', 'way', 'limits'])).toEqual(['way', 'limits', 'context', 'cache', 'repo', 'ask', 'agents', 'ideas', 'photo'])
+  expect(moved(CARDS, ['limits', 'agents', 'way'], 'way', 0)).toEqual(['way', 'limits', 'context', 'cache', 'repo', 'ask', 'agents', 'ideas', 'photo'])
+  expect(moved(CARDS, ['limits', 'agents', 'way'], 'limits', 9)).toEqual(['context', 'cache', 'repo', 'ask', 'agents', 'ideas', 'photo', 'way', 'limits'])
   expect(moved(CARDS, ['limits', 'agents', 'way'], 'agents', 1)).toBe(CARDS)
 })
 

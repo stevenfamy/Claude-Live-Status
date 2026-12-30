@@ -4,7 +4,7 @@ import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 import type { Agent, Call, CardId, Item, Phase, Status, Step, Suggestion, Usage } from '../types'
 import {
   BAND_H, REDRAW, bandSvg, labelOf,
-  CONTEXT_H, HEAD_H, LIMIT_COLOR, PAD, contextAlt, contextRow, contextSvg, forecastOf, hasRoom, isBookkeeping, isUsing, limitRows, limitsAlt, limitsHeight, limitsSvg, modelName, nameOf, time,
+  CACHE_COLOR, CACHE_H, CONTEXT_H, HEAD_H, LIMIT_COLOR, PAD, cacheRow, cacheSvg, contextAlt, contextRow, contextSvg, forecastOf, hasRoom, isBookkeeping, isUsing, limitRows, limitsAlt, limitsHeight, limitsSvg, modelName, nameOf, time,
 } from './draw'
 import {
   FIGURE_W, FOOT_H, ITEM_H, PILL_H, ROLE, ROW_H, brief, figureSvg, footSvg, headSvg, ideaSvg, isBusy, isLingering, itemSvg, nameOfAgent, nextNr, noteSvg, pillSvg, progressIn, reportIn, restText, roleName, roleOf, rowAlt, rowSvg, rowsOf, stateText, stampSteps, suggestionsIn, tallyHeight, tallySvg, workOf,
@@ -128,7 +128,7 @@ const planFrom = (prev: Step[], tool: string, input: Record<string, unknown>): S
 async function measure($: EngineInterface): Promise<void> {
   const u = await $.session.usage()
   const model = await $.session.model()
-  const next: Usage = { model, limits: u.rateLimits, context: u.context }
+  const next: Usage = { model, limits: u.rateLimits, context: u.context, cache: u.promptCache }
   const at = await $.clock.now()
   await update($, now, () => at)
   await update($, usage, () => next)
@@ -319,6 +319,7 @@ export const register: Register = (on, options) => {
   on('session.measure', async ($, e, next) => {
     if (e.changed.includes('rateLimits')) await update($, usage, prev => ({ ...prev, limits: e.rateLimits }))
     if (e.changed.includes('context')) await update($, usage, prev => ({ ...prev, context: e.context }))
+    if (e.changed.includes('promptCache')) await update($, usage, prev => ({ ...prev, cache: e.promptCache }))
     return next(e)
   })
 
@@ -569,6 +570,7 @@ export const register: Register = (on, options) => {
     const forecast = forecastOf(u.limits ?? [], at)
     const using = isUsing(s, allSubs)
     const context = contextRow(u.context)
+    const cache = cacheRow(u.cache, at)
     const repo = await repoNow($)
     const folder = repo && repoRow(repo)
 
@@ -742,7 +744,7 @@ export const register: Register = (on, options) => {
       const noted = isNoted ? noteOf(chosen, { up: true, down: true }) : null
       const agentsHeight = HEAD_H + tallyHeight(work.bar, countBelow) + rows * ITEM_H + crew.length * ROW_H + FOOT_H + (noted ? noted.height + (noted.isMain ? 0 : PILL_H) : 0)
       const ideasHeight = offered.length ? HEAD_H + offered.reduce((n, x) => n + x.height, 0) + PILL_H + FOOT_H : 0
-      const heights = [limitsHeight(limits, forecast), CONTEXT_H, repo ? repoHeight(repo) : 0, asks ? ASK_H : 0, agentsHeight, ideasHeight, isEmpty ? EMPTY_H : 0].filter(h => h > 0)
+      const heights = [limitsHeight(limits, forecast), CONTEXT_H, cache ? CACHE_H : 0, repo ? repoHeight(repo) : 0, asks ? ASK_H : 0, agentsHeight, ideasHeight, isEmpty ? EMPTY_H : 0].filter(h => h > 0)
       const others = heights.reduce((n, h) => n + h, 0) + GAP * (heights.length - 1 + (picture ? 1 : 0) + (way ? 1 : 0))
       const least = Math.round(full * 0.6) + (ways.at(-1)?.height ?? 0)
       // Of a long plan the next steps show, as many as there is room for, two in any case; the rest is one line.
@@ -766,6 +768,10 @@ export const register: Register = (on, options) => {
         context: {
           height: CONTEXT_H,
           draw: () => <Svg source={contextSvg(W, context)} alt={contextAlt(context)} width={W} height={CONTEXT_H} />,
+        },
+        cache: cache && {
+          height: CACHE_H,
+          draw: () => <Svg source={cacheSvg(W, cache)} alt={contextAlt(cache)} width={W} height={CACHE_H} />,
         },
         repo: repo && {
           height: repoHeight(repo),
@@ -915,6 +921,7 @@ export const register: Register = (on, options) => {
       const names: Record<CardId, string> = {
         limits: tr('Usage limits', 'Nutzungslimit'),
         context: context.name,
+        cache: 'Cache',
         repo: tr('Folder', 'Ordner'),
         ask: tr('Approval', 'Abnahme'),
         agents: tr('Agents', 'Agenten'),
@@ -983,6 +990,13 @@ export const register: Register = (on, options) => {
           )}
           <Text dimColor>{context.note}</Text>
         </Text>
+        {cache && (
+          <Text>
+            <Text weight="semibold">{cache.name}</Text>{' '}
+            <Text weight="semibold" color={CACHE_COLOR[cache.cls][1]}>{cache.value}</Text>{' '}
+            <Text dimColor>{cache.note}</Text>
+          </Text>
+        )}
         {folder && (
           <Text wrap="truncate-end">
             <Text weight="semibold">{folder.name}</Text>{' '}

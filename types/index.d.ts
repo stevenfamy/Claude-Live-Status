@@ -17,7 +17,7 @@ export type Repo = {
 }
 
 /** The cards of the panel, by what they show. */
-export type CardId = 'limits' | 'context' | 'repo' | 'ask' | 'agents' | 'ideas' | 'photo' | 'way'
+export type CardId = 'limits' | 'context' | 'cache' | 'repo' | 'ask' | 'agents' | 'ideas' | 'photo' | 'way'
 
 export type Phase = 'bereit' | 'wartet' | 'denkt' | 'schreibt' | 'tool' | 'freigabe'
 
@@ -119,7 +119,11 @@ export type Usage = {
   // Absent in what an earlier version stored.
   limits?: Limit[]
   context?: Context
+  cache?: Cache
 }
+
+/** The conversation's prompt cache: when it expires, and the tokens to be cached anew once it has. */
+export type Cache = { expiresAt?: number; ttl: '5m' | '1h'; recacheTokens?: number }
 
 /** The conversation's context window, in tokens; how full it is comes with the first answer, and anew after compacting. */
 export type Context = { window: number; tokens?: number; percent?: number }

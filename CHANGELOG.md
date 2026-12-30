@@ -2,6 +2,10 @@
 
 [Deutsch](#deutsch)
 
+## 1.15.0 (2026-12-30, fork by stevenfamy)
+
+- **New:** a card says whether the prompt cache is warm, and for how long, or cold, and how many tokens the next message then loads anew.
+
 ## 1.14.1 (2026-12-30, fork by stevenfamy)
 
 - **Better:** the folder card takes two lines instead of four.

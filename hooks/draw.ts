@@ -1,7 +1,7 @@
 // The desktop drawings: pure functions from values to SVG markup, one per section.
 // A running clock goes on by itself (`ticking`), so nothing is redrawn for it. Every other animation lasts
 // one second (or divides it), so that a redraw restarts it nearly in phase.
-import type { Agent, Call, Context, Limit, Phase, Status, Step } from '../types'
+import type { Agent, Cache, Call, Context, Limit, Phase, Status, Step } from '../types'
 import { percentText, tr } from './lang'
 import type { Both } from './lang'
 
@@ -368,7 +368,7 @@ export const contextRow = (c: Context | undefined): ContextRow => {
 }
 
 export const CONTEXT_H = HEAD_H + BAR + PAD
-export const contextAlt = (r: ContextRow): string => `${r.name}: ${[r.value, r.note].filter(Boolean).join(', ')}`
+export const contextAlt = (r: Pick<ContextRow, 'name' | 'value' | 'note'>): string => `${r.name}: ${[r.value, r.note].filter(Boolean).join(', ')}`
 
 export const contextSvg = (W: number, r: ContextRow): string => {
   const bar = W - 2 * PAD
@@ -381,6 +381,27 @@ export const contextSvg = (W: number, r: ContextRow): string => {
 <rect class="tr" x="${PAD}" y="${HEAD_H}" width="${bar}" height="${BAR}" rx="3.500"/><rect class="${r.level}" x="${PAD}" y="${HEAD_H}" width="${w.toFixed(1)}" height="${BAR}" rx="3.500"/>`,
   )
 }
+
+// --- the prompt cache ---------------------------------------------------------
+
+export const CACHE_COLOR = { warm: GREEN, soon: AMBER, cold: PHASE_COLOR.schreibt } as const
+export type CacheRow = { name: string; value: string; note: string; cls: keyof typeof CACHE_COLOR }
+/** Warm as long as it has not expired; the last tenth of its life counts as soon over. Unknown before the first answer. */
+export const cacheRow = (c: Cache | undefined, at: number): CacheRow | null => {
+  if (!c) return null
+  const left = (c.expiresAt ?? 0) - at
+  const isWarm = left > 0
+  return {
+    name: 'Cache',
+    value: isWarm ? 'warm' : tr('cold', 'kalt'),
+    note: isWarm ? tr(`${until(left)} left`, `noch ${until(left)}`) : c.recacheTokens ? tr(`${tokens(c.recacheTokens)} tokens to reload`, `${tokens(c.recacheTokens)} Tokens neu laden`) : '',
+    cls: !isWarm ? 'cold' : left < (c.ttl === '1h' ? 360_000 : 30_000) ? 'soon' : 'warm',
+  }
+}
+
+export const CACHE_H = HEAD_H + 4
+export const cacheSvg = (W: number, r: CacheRow): string =>
+  svg(W, CACHE_H, CACHE_COLOR, `${slab(W, CACHE_H, { top: true, bottom: true })}${cardHead(W - PAD, r.name, hasRoom(W, r.name, r.note, r.value) ? r.note : '', r.value, r.cls)}`)
 
 export const BAND_H = 26
 
