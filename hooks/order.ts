@@ -78,9 +78,8 @@ const arrowSvg = (by: 1 | -1, above: number, isOnPicture: boolean, isAlone: bool
 }
 
 /** The arrows of a card at place `i` of `count`: the first cannot go up, the last cannot go down. They stand level with its title. */
-export const shiftArrows = (id: CardId, height: number, i: number, count: number): Arrow[] => {
-  const top = id === 'ask' ? height / 2 - SHIFT_H : id === 'photo' ? 5 : 0
-  const isOnPicture = id === 'photo'
+export const shiftArrows = (id: CardId, height: number, i: number, count: number, isOnPicture: boolean): Arrow[] => {
+  const top = id === 'ask' ? height / 2 - SHIFT_H : isOnPicture ? 5 : 0
   const isAlone = i === 0 || i === count - 1
   const arrows: Arrow[] = []
   // One alone stands in the middle of where the two would be.

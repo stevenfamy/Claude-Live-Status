@@ -659,13 +659,14 @@ export const register: Register = (on, options) => {
 
     if (e.surface === 'desktop' && 'Svg' in ui) {
       const { Svg } = ui
-      // How wide a column of the pane is depends on the system's font: about 9 pixels on a Mac, a little over 7.5 on Windows
+      // How wide a column of the pane is depends on the app's font: about 8.4 pixels on a Mac, a little over 7.5 on Windows
       // (measured: 51 columns are 388 pixels, 65 are 493). Drawn too wide, a card is made smaller or cut off at the right.
-      // Where the system is another or not known, 8 is a guess.
+      // Where the system is another or not known, 8 is a guess. The app never shrinks a drawing that stands bare in a row:
+      // each has a Box of its own there, so that with a narrower font the pieces of a row shrink alike.
       const { platform } = (await $.session.info().catch(() => undefined)) ?? {}
       const isWindows = platform === 'windows'
       const columns = e.props.bodyColumns || 40
-      const W = Math.max(240, platform === 'macos' ? Math.min(1600, columns * 9 - 2) : isWindows ? Math.min(1600, Math.floor(columns * COLUMN) + INTO_LEFT + INTO_RIGHT) : Math.min(720, columns * 8 - 8))
+      const W = Math.max(240, platform === 'macos' ? Math.min(1600, Math.floor(columns * 8.4)) : isWindows ? Math.min(1600, Math.floor(columns * COLUMN) + INTO_LEFT + INTO_RIGHT) : Math.min(720, columns * 8 - 8))
       const words = W - FIGURE_W
       const picture = await photoNow($)
       const isLoud = await chimesOn($)
@@ -759,7 +760,9 @@ export const register: Register = (on, options) => {
           draw: () => (
           <Box flexDirection="column">
             <Box flexDirection="row">
-              <Svg source={headSvg(W - BELL_W, agentsTitle, agentsPercent, { note: isBeside ? count : '', isOpen: true })} alt={isBeside ? `${agentsTitle}: ${count}` : agentsTitle} width={W - BELL_W} height={HEAD_H} />
+              <Box>
+                <Svg source={headSvg(W - BELL_W, agentsTitle, agentsPercent, { note: isBeside ? count : '', isOpen: true })} alt={isBeside ? `${agentsTitle}: ${count}` : agentsTitle} width={W - BELL_W} height={HEAD_H} />
+              </Box>
               <Box>
                 <Button key="chimes" label={isLoud ? tr('Turn the tone off', 'Hinweiston ausschalten') : tr('Turn the tone on', 'Hinweiston einschalten')} plain onPress={() => toggleChimes($)}>
                   <Svg source={bellSvg(isLoud)} alt={isLoud ? tr('Tone on', 'Hinweiston an') : tr('Tone off', 'Hinweiston aus')} width={BELL_W} height={HEAD_H} />
@@ -795,8 +798,12 @@ export const register: Register = (on, options) => {
                 <Box key={`row-${d.id}`} flexDirection="column">
                   <Button key={`look-${d.id}`} label={`${d.name}: Details`} plain onPress={() => look(d.id)}>
                     <Box flexDirection="row">
-                      <Svg source={figureSvg(d.role, d.mood, link)} alt={`Clawd, ${roleName(d.role)}`} width={FIGURE_W} height={ROW_H} />
-                      <Svg source={rowSvg(words, d)} alt={rowAlt(d)} width={words} height={ROW_H} />
+                      <Box>
+                        <Svg source={figureSvg(d.role, d.mood, link)} alt={`Clawd, ${roleName(d.role)}`} width={FIGURE_W} height={ROW_H} />
+                      </Box>
+                      <Box>
+                        <Svg source={rowSvg(words, d)} alt={rowAlt(d)} width={words} height={ROW_H} />
+                      </Box>
                     </Box>
                   </Button>
                   {notesOf(d.id, link)}
@@ -897,7 +904,7 @@ export const register: Register = (on, options) => {
             <Box key={`card-${id}`} flexDirection="column">
               {cards[id]?.draw()}
               <Box position="absolute" right={0} top={0} flexDirection="column">
-                {shiftArrows(id, cards[id]?.height ?? 0, i, ids.length).map(({ by, height, source }) => (
+                {shiftArrows(id, cards[id]?.height ?? 0, i, ids.length, id === 'photo' && !isEmpty).map(({ by, height, source }) => (
                   <Button key={`${by < 0 ? 'up' : 'down'}-${id}`} label={labelOf(id, by)} plain onPress={() => shift($, shown, id, by)}>
                     <Svg source={source} alt={labelOf(id, by)} width={SHIFT_W} height={height} />
                   </Button>

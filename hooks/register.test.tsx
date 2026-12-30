@@ -857,7 +857,7 @@ test('an agent already at work when the plugin loads is shown, and ends like any
   expect(await shown($, 'desktop')).toContain('1 aktiv')
 })
 
-for (const [platform, narrow, wide] of [['macos', 403, 1078], ['windows', 357, 924]] as const)
+for (const [platform, narrow, wide] of [['macos', 378, 1008], ['windows', 357, 924]] as const)
   test(`the cards are as wide as the pane of the app (${platform})`, async ($, on) => {
     engine(on)
     on('session.info', () => ({ value: { platform } }) as any)
@@ -865,6 +865,8 @@ for (const [platform, narrow, wide] of [['macos', 403, 1078], ['windows', 357, 9
     // 45 columns, and a wide pane of 120: it is filled as well.
     const tree = await shown($, 'desktop')
     expect(tree).toContain(`"width":${narrow}`)
+    // Bare in a row a drawing is never shrunk by the app, and would be cut off: each there has a Box of its own.
+    expect(tree).not.toMatch(/"flexDirection":"row"[^{}]*\},"children":\[\{"type":"Svg"/)
     // On Windows the cards stand in the middle, so that both margins are the same.
     expect(tree.includes('"alignItems":"center","marginLeft":-')).toBe(platform === 'windows')
     const ui = await ($ as any).ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 120 }, surface: 'desktop' })
@@ -887,8 +889,8 @@ test('on a Mac the pictures are looked for by the shell script, and a wide pane 
   expect(started).toContain('/bin/zsh')
   expect(started).toContain('/mod/hooks/photo.sh')
   const ui = await ($ as any).ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 120 }, surface: 'desktop' })
-  // 120 columns of 9 pixels, less 2.
-  expect(JSON.stringify(await ui.drawn())).toContain('"width":1078')
+  // 120 columns of 8.4 pixels.
+  expect(JSON.stringify(await ui.drawn())).toContain('"width":1008')
   await ui.unmount()
 })
 
